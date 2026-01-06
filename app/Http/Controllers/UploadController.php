@@ -66,28 +66,25 @@ class UploadController extends Controller
             ], 422);
         }
 
-        if ($contentLength === null || !is_numeric($contentLength)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Content-Length header is required',
-            ], 422);
-        }
-
         $offset = (int) $offset;
-        $expectedLength = (int) $contentLength;
 
-        try {
-            $upload = Upload::findOrFail($uploadId);
+        $chunkData = $request->getContent();
+        $actualLength = strlen($chunkData);
 
-            $chunkData = $request->getContent();
-            $actualLength = strlen($chunkData);
-
+        if ($contentLength !== null && is_numeric($contentLength)) {
+            $expectedLength = (int) $contentLength;
             if ($actualLength !== $expectedLength) {
                 return response()->json([
                     'success' => false,
                     'message' => "Content-Length mismatch. Expected {$expectedLength}, got {$actualLength}",
                 ], 422);
             }
+        } else {
+            $expectedLength = $actualLength;
+        }
+
+        try {
+            $upload = Upload::findOrFail($uploadId);
 
             $upload = $this->uploadService->processChunk($upload, $offset, $chunkData);
 

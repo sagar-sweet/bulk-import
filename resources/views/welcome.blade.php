@@ -11,6 +11,9 @@
 <body class="bg-gray-100">
     <div class="container mx-auto px-4 py-8">
         <h1 class="text-3xl font-bold mb-8 text-gray-800">Product Import System</h1>
+        <div class="mb-4">
+            <a href="/uploads" class="text-sm text-blue-600 hover:underline">Upload images (folder / multi-select / single)</a>
+        </div>
 
         <div class="bg-white rounded-lg shadow-md p-6 mb-8">
             <h2 class="text-2xl font-semibold mb-4 text-gray-700">CSV Import</h2>
@@ -186,10 +189,56 @@
             dropZone.classList.remove('border-blue-500', 'bg-blue-50');
         });
 
-        dropZone.addEventListener('drop', (e) => {
+        dropZone.addEventListener('drop', async (e) => {
             e.preventDefault();
             dropZone.classList.remove('border-blue-500', 'bg-blue-50');
-            
+
+            // Support directories via DataTransferItem API where available
+            const items = e.dataTransfer?.items;
+            if (items && items.length > 0) {
+                const files = [];
+
+                // recursive helper
+                const traverseEntry = (entry, path = '') => new Promise((resolve) => {
+                    if (entry.isFile) {
+                        entry.file(file => {
+                            // file.path isn't standard — for folder selection, we try to set webkitRelativePath if possible
+                            try { Object.defineProperty(file, 'webkitRelativePath', { value: path + file.name, configurable: true }); } catch (e) {}
+                            if (file.type.startsWith('image/')) files.push(file);
+                            resolve();
+                        });
+                    } else if (entry.isDirectory) {
+                        const reader = entry.createReader();
+                        const readChunk = () => reader.readEntries(async entries => {
+                            if (entries.length === 0) return resolve();
+                            await Promise.all(entries.map(ent => traverseEntry(ent, path + entry.name + '/')));
+                            readChunk();
+                        });
+                        readChunk();
+                    } else {
+                        resolve();
+                    }
+                });
+
+                const promises = [];
+                for (let i = 0; i < items.length; i++) {
+                    const item = items[i];
+                    const entry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
+                    if (entry) {
+                        promises.push(traverseEntry(entry));
+                    } else {
+                        // fallback
+                        const f = item.getAsFile();
+                        if (f && f.type.startsWith('image/')) files.push(f);
+                    }
+                }
+
+                await Promise.all(promises);
+                handleFiles(files);
+                return;
+            }
+
+            // fallback to regular files list
             const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
             handleFiles(files);
         });

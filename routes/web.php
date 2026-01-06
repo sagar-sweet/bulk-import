@@ -10,6 +10,7 @@ Route::get('/',function() {
 });
 
 Route::prefix('uploads')->group(function () {
+    Route::get('/', function () { return view('uploads.index'); });
     Route::post('initialize', [UploadController::class, 'initialize']);
     Route::put('{uploadId}/chunk', [UploadController::class, 'uploadChunk']);
     Route::post('{uploadId}/complete', [UploadController::class, 'complete']);
